@@ -22,34 +22,31 @@ float exponential_fog_value(float vertexDistance, float density) {
     return 1.0f - exp(-density * vertexDistance);
 }
 
+float env_fog_value(float vertexDistance, float envStart, float envEnd, float renderDistance) {
+    float waterDensity = 0.0;
+    if (envStart == -8 && envEnd <= 96.0) { // is water fog
+        return exponential_fog_value(vertexDistance, 0.1f);
+    } else if (envStart == 0.25 && envEnd <= 1.0) { // is lava fog
+        return exponential_fog_value(vertexDistance, 2.f);
+    } else if (envStart == 10.0 && envEnd <= 96.0) { // is nether fog
+        return 0.0;
+    } else if (envEnd >= 512.0) { // is nether fog
+        return 0.0;
+    } else {
+        return linear_fog_value(vertexDistance, envStart, envEnd);
+    }
+}
+
 float total_fog_value(float sphericalVertexDistance, float cylindricalVertexDistance, float environmentalStart, float environmentalEnd, float renderDistanceStart, float renderDistanceEnd) {
-    float classicEnd = min(environmentalEnd, renderDistanceEnd);
-    float classicStart = classicEnd * 0.25f;
-    float waterDensity = 0.1f;
-    float lavaDensity = 2.0f;
-    if (environmentalStart == -8.0) { // thick fog in spectator (lava, powdered snow) and water fog at 96 blocks
-        float thickFogDensity = 0.25f - (classicEnd / 640.f);
-        return exponential_fog_value(sphericalVertexDistance, thickFogDensity);
+    float classicStart = min(renderDistanceEnd * 0.25f, max(environmentalStart, 0.f));
+    if (environmentalEnd >= 512.0) {
+        classicStart = renderDistanceEnd * 0.25f;
     }
-    if (environmentalStart == 0.25 && environmentalEnd == 1.0) { // lava fog in classic exponential fog mode
-        return exponential_fog_value(sphericalVertexDistance, lavaDensity);
-    }
-    if (environmentalStart == 0.0 && environmentalEnd == 5.0) { // lava with fire resistance fog in classic exponential fog mode
-        lavaDensity /= 5.0f;
-        return exponential_fog_value(sphericalVertexDistance, lavaDensity);
-    }
-    if (environmentalStart == 0.0 && environmentalEnd == 2.0) { // powder snow fog in classic exponential fog mode
-        float powderSnowDensity = 1.0f;
-        return exponential_fog_value(sphericalVertexDistance, powderSnowDensity);
-    }
-    // ####################################################################################################################
-    if (environmentalStart == 10.0 && environmentalEnd == 96.0) { // nether fog in classic linear fog mode
-        float dimDistance = 1.0 / renderDistanceEnd;
-        float dimFog = clamp(exponential_fog_value(sphericalVertexDistance, dimDistance) / (1.0f - exp(-1.0f)), 0.0f, 1.0f);
-        return dimFog;
-    } else { // overworld fog in classic linear fog mode -------------------------
-        return linear_fog_value(sphericalVertexDistance, classicStart, classicEnd);
-    }
+    return mix(
+        env_fog_value(sphericalVertexDistance, environmentalStart, environmentalEnd, renderDistanceEnd),
+        1.0,
+        linear_fog_value(sphericalVertexDistance, classicStart, renderDistanceEnd)
+    );
 }
 
 vec4 apply_fog(vec4 inColor, float sphericalVertexDistance, float cylindricalVertexDistance, float environmentalStart, float environmentalEnd, float renderDistanceStart, float renderDistanceEnd, vec4 fogColor) {
