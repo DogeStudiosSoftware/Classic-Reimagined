@@ -33,7 +33,7 @@ float env_fog_value(float vertexDistance, float envStart, float envEnd, float re
     } else if (envEnd >= 512.0) { // is nether fog
         return 0.0;
     } else {
-        return linear_fog_value(vertexDistance, envStart, envEnd);
+        return linear_fog_value(vertexDistance, min(envStart, envEnd * 0.25f), envEnd);
     }
 }
 
