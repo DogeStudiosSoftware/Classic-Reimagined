@@ -11,5 +11,8 @@ layout(location = 0) out vec4 fragColor;
 
 void main() {
     float fogValue = total_fog_value(sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, 0.0, FogSkyEnd);
+    if (min(FogRenderDistanceEnd, FogEnvironmentalEnd) <= 32.0) {
+        fogValue = 1.0;
+    }
     fragColor = mix(ColorModulator, FogColor, fogValue);
 }
