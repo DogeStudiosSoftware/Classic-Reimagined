@@ -10,7 +10,9 @@ layout(location = 1) in float cylindricalVertexDistance;
 layout(location = 0) out vec4 fragColor;
 
 void main() {
-    float squaredSky = clamp(floor(cylindricalVertexDistance / ((512.0) / sqrt(2.0))), 0.0, 1.0); // FogColor
-    float spherical_fog = clamp((1.0 - exp(-sphericalVertexDistance * (1.0 / (max(FogRenderDistanceEnd - 32.0, 0.0) / sqrt(2.0))))) / (1.0 - exp(-1.0)), 0.0, 1.0);
-    fragColor = mix(ColorModulator, FogColor, max(spherical_fog, squaredSky));
+    float fogValue = total_fog_value(sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, 0.0, FogSkyEnd);
+    if (min(FogRenderDistanceEnd, FogEnvironmentalEnd) <= 32.0) {
+        fogValue = 1.0;
+    }
+    fragColor = mix(ColorModulator, FogColor, fogValue);
 }
