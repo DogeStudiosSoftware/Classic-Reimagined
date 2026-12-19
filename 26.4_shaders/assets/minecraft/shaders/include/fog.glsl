@@ -22,37 +22,41 @@ float exponential_fog_value(float vertexDistance, float density) {
     return 1.0f - exp(-density * vertexDistance);
 }
 
-float env_fog_value(float vertexDistance, float envStart, float envEnd, float renderDistance) {
-    float waterDensity = 0.1f;
-    float Ambient = linear_fog_value(0.0, -8.0, 96.0);
-    float AmbientMixel = (linear_fog_value(0.0, envStart, min(envEnd, renderDistance)) / Ambient) * waterDensity;
-    // if the render distance is less than 80, we have to use the ambient mixel as the water density,
-    // otherwise you will see chunks popping in and out of water fog when the render distance is low
-    if (renderDistance <= 80.f) {
-        waterDensity = AmbientMixel;
+float classic_fog_value(float vertexDistance, float envStart, float envEnd, float renderStart, float renderEnd) {
+    float rainfactor = (linear_fog_value(0.0, envStart, envEnd)) / (44.f / 255.f);
+    float fogThickness = 0.0;
+    if (envEnd > 512.f) {
+        fogThickness = 1.0;
     }
-    // environmental fog is a bit weird, so we have to handle it differently for different cases
-    if (envStart == -8 && 24.0 <= envEnd && envEnd <= 96.0) { // is water fog
-        return exponential_fog_value(vertexDistance, waterDensity);
-    } else if (envStart == -8 && envEnd == renderDistance / 2.f) { // is thick fog
-        return exponential_fog_value(vertexDistance, AmbientMixel);
-    } else if (envStart == 0.25 && envEnd <= 1.0) { // is lava fog
-        return exponential_fog_value(vertexDistance, 2.f);
-    } else if (envStart == 10.0 && envEnd <= 96.0) { // is nether fog
-        return 0.0;
-    } else if (envEnd >= 512.0) { // is nether fog
-        return 0.0;
-    } else {
-        return linear_fog_value(vertexDistance, min(envStart, envEnd * 0.25f), envEnd);
-    }
+    float classicEnd = min(envEnd, renderEnd);
+    float fogStart = mix(classicEnd * 0.25f, 0.0, rainfactor);
+    float classicStart = mix(min(envStart, renderStart), fogStart, fogThickness);
+    return linear_fog_value(vertexDistance, classicStart, classicEnd);
 }
 
 float total_fog_value(float sphericalVertexDistance, float cylindricalVertexDistance, float environmentalStart, float environmentalEnd, float renderDistanceStart, float renderDistanceEnd) {
-    float classicStart = min(renderDistanceEnd * 0.25f, max(environmentalStart, 0.f));
-    if (environmentalEnd >= 512.0) {
-        classicStart = renderDistanceEnd * 0.25f;
+    float waterDensity = 0.1f;
+    float lavaDensity = 2.f;
+    if (environmentalStart == 0.25 && environmentalEnd == 1.0) { // lava fog
+        return exponential_fog_value(sphericalVertexDistance, lavaDensity);
     }
-    return max(env_fog_value(sphericalVertexDistance, environmentalStart, environmentalEnd, renderDistanceEnd), linear_fog_value(sphericalVertexDistance, classicStart, renderDistanceEnd));
+    if (environmentalStart == -8 && 24.0 <= environmentalEnd && environmentalEnd <= 96.0) { // water fog
+        if (renderDistanceEnd < 96.0) {
+            return pow(exponential_fog_value(sphericalVertexDistance, waterDensity), 1.f - linear_fog_value(sphericalVertexDistance, 0.0, min(renderDistanceEnd, 96.0)));
+        } else {
+            return exponential_fog_value(sphericalVertexDistance, waterDensity);
+        }
+    }
+    if (environmentalStart == 0.0 && environmentalEnd == 5.0) { // if Fire Resistance is active, lava density is divided by 3
+        return exponential_fog_value(sphericalVertexDistance, lavaDensity / 3.f);
+    }
+    if (environmentalStart == -8 && environmentalEnd == renderDistanceEnd / 2.f) { // thick fog
+        return exponential_fog_value(sphericalVertexDistance, waterDensity * (96.0 / environmentalEnd));
+    }
+    if (environmentalStart == 10.0 && environmentalEnd == 96.0) {
+        environmentalEnd = renderDistanceEnd;
+    }
+    return classic_fog_value(sphericalVertexDistance, environmentalStart, environmentalEnd, renderDistanceStart, renderDistanceEnd);
 }
 
 vec4 apply_fog(vec4 inColor, float sphericalVertexDistance, float cylindricalVertexDistance, float environmentalStart, float environmentalEnd, float renderDistanceStart, float renderDistanceEnd, vec4 fogColor) {
