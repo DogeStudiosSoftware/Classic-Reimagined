@@ -17,7 +17,7 @@ float exponential_fog_value(float vertexDistance, float density) {
     return 1.0f - exp(-density * vertexDistance);
 }
 
-float classic_fog_value(float vertexDistance, float envStart, float envEnd, float renderEnd) {
+float classic_fog_value(float vertexDistance, float envStart, float envEnd, float renderStart, float renderEnd) {
     float rainfactor = (linear_fog_value(0.0, envStart, envEnd)) / (44.f / 255.f);
     float fogThickness = 0.0;
     if (envEnd > 512.f) {
@@ -25,7 +25,7 @@ float classic_fog_value(float vertexDistance, float envStart, float envEnd, floa
     }
     float classicEnd = min(envEnd, renderEnd);
     float fogStart = mix(classicEnd * 0.25f, 0.0, rainfactor);
-    float classicStart = mix(min(envStart, fogStart), fogStart, fogThickness);
+    float classicStart = min(mix(min(envStart, fogStart), fogStart, fogThickness), renderStart);
     return linear_fog_value(vertexDistance, classicStart, classicEnd);
 }
 
@@ -51,7 +51,7 @@ float total_fog_value(float sphericalVertexDistance, float cylindricalVertexDist
     if (environmentalStart == 10.0 && environmentalEnd == 96.0) {
         environmentalEnd = renderDistanceEnd;
     }
-    return classic_fog_value(sphericalVertexDistance, environmentalStart, environmentalEnd, renderDistanceEnd);
+    return classic_fog_value(sphericalVertexDistance, environmentalStart, environmentalEnd, renderDistanceStart, renderDistanceEnd);
 }
 
 vec4 apply_fog(vec4 inColor, float sphericalVertexDistance, float cylindricalVertexDistance, float environmentalStart, float environmentalEnd, float renderDistanceStart, float renderDistanceEnd, vec4 fogColor) {
